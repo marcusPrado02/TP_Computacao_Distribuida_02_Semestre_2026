@@ -480,6 +480,13 @@ menu() {
   done
 }
 
+cmd_painel() {
+  command -v python3 >/dev/null || die "o painel precisa de python3"
+  info "Os botões da página chamam ./tp up/kill/start/down; o terminal continua valendo."
+  # Se a porta estiver ocupada, o painel usa a próxima livre e abre o navegador nela.
+  exec python3 "$ROOT/scripts/painel.py" "${1:-8080}" --abrir
+}
+
 usage() {
   cat <<EOF
 ${B}./tp${RST} — operações do projeto (sem argumentos abre o menu interativo)
@@ -496,6 +503,7 @@ ${B}Cluster local${RST} (processos Java nesta máquina; estado em .run/)
   logs [id] [filtro] [-f]       logs por hora; filtros: cs, eleicao, rodada, rede, replica ou regex
   timeline [filtro]             todos os nós ordenados pelo relógio de Lamport
   check                         verifica nos logs que nunca houve 2 nós na seção crítica
+  painel [porta]                página web ao vivo: nós, líder, seção crítica, rota no mapa (padrão 8080)
   down                          derruba todos os nós
 
 ${B}Demonstrações${RST}
@@ -533,6 +541,7 @@ main() {
     logs)      cmd_logs "$@" ;;
     timeline)  cmd_timeline "$@" ;;
     check)     cmd_check ;;
+    painel)    cmd_painel "$@" ;;
     demo)      cmd_demo "$@" ;;
     bench)     ensure_jar; "$ROOT/scripts/bench.sh" ;;
     docker)    cmd_docker "$@" ;;

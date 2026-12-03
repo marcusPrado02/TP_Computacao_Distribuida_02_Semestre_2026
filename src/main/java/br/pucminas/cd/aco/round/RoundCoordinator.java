@@ -91,6 +91,7 @@ public final class RoundCoordinator implements RoundSink, AutoCloseable {
             }
             long startedAt = System.nanoTime();
             int firstRound = round;
+            double loggedRoute = Double.POSITIVE_INFINITY;
             while (isLeader.getAsBoolean() && round <= cfg.rounds()) {
                 Set<Integer> participants = new HashSet<>(network.alivePeers());
                 participants.add(cfg.nodeId());
@@ -105,6 +106,11 @@ public final class RoundCoordinator implements RoundSink, AutoCloseable {
                 Tour global = best.get();
                 Log.info("LÍDER: rodada %d concluída; melhor global = %.0f",
                         round, global == null ? Double.NaN : global.length());
+                // Só quando melhora (poucas linhas): o painel web (./tp painel) desenha esta rota.
+                if (global != null && global.length() < loggedRoute) {
+                    loggedRoute = global.length();
+                    Log.info("LÍDER: nova melhor rota = %.0f %s", global.length(), Arrays.toString(global.cities()));
+                }
                 round++;
             }
             if (round > cfg.rounds()) {
