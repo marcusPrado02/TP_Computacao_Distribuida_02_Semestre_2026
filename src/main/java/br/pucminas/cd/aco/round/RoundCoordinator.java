@@ -100,7 +100,7 @@ public final class RoundCoordinator implements RoundSink, AutoCloseable {
                 long version = worker.version().number();
                 network.broadcastStartRound(round, version);
                 worker.onStartRound(round, cfg.nodeId(), version);
-                awaitRound(round, participants);
+                awaitRound(round, version, participants);
 
                 Tour global = best.get();
                 Log.info("LÍDER: rodada %d concluída; melhor global = %.0f",
@@ -167,7 +167,7 @@ public final class RoundCoordinator implements RoundSink, AutoCloseable {
     }
 
     /** Espera RoundDone de todos os participantes que continuam vivos (ou timeout). */
-    private void awaitRound(int round, Set<Integer> participants) throws InterruptedException {
+    private void awaitRound(int round, long version, Set<Integer> participants) throws InterruptedException {
         long deadline = System.currentTimeMillis() + ROUND_TIMEOUT_MS;
         while (true) {
             Set<Integer> pending;
@@ -179,10 +179,13 @@ public final class RoundCoordinator implements RoundSink, AutoCloseable {
                 if (System.currentTimeMillis() >= deadline) break;
                 wait(POLL_MS);
             }
-            // Fora do lock: heartbeat serve de probe. O líder não recebe heartbeat de ninguém;
-            // sem isso, um seguidor que morre depois do StartRound só é notado 30 s depois.
+            // Fora do lock: reenvia o StartRound a quem está pendente. Serve de sonda (o líder não
+            // recebe heartbeat de ninguém; sem isso, um seguidor que morre depois do StartRound só é
+            // notado 30 s depois) e entrega a rodada a quem perdeu o StartRound original: um nó que
+            // acabou de voltar responde ao heartbeat, mas nunca mandaria RoundDone de uma rodada
+            // que não recebeu. O trabalhador deduplica o reenvio.
             for (int id : pending) {
-                if (id != cfg.nodeId()) network.heartbeat(id);
+                if (id != cfg.nodeId()) network.startRound(id, round, version);
             }
         }
         Log.info("LÍDER: rodada %d encerrada por timeout", round);

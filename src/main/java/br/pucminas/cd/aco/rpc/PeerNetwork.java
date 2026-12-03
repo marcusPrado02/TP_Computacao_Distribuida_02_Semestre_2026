@@ -255,6 +255,18 @@ public final class PeerNetwork implements MutexTransport, ElectionTransport, Aut
     }
 
     /**
+     * StartRound para um peer só (síncrono). O líder reenvia a quem ainda não mandou RoundDone:
+     * um StartRound perdido (ex.: peer que acabou de voltar, canal ainda em reconexão) deixaria o
+     * líder esperando os 30 s do timeout da rodada. Repetir é seguro: o trabalhador deduplica e,
+     * se a rodada já terminou, só reenvia o RoundDone. Usa o timeout do heartbeat porque também
+     * serve de sonda de vida para um nó ocupado com a rodada.
+     */
+    public boolean startRound(int to, int round, long version) {
+        return ack(to, heartbeatTimeoutMs, s -> s.startRound(
+                RoundStart.newBuilder().setHeader(header()).setRound(round).setVersion(version).build()));
+    }
+
+    /**
      * Informa ao líder a melhor rota local da rodada (síncrono), com até 3 tentativas.
      * Uma perda isolada (pacote, pico de carga) não pode custar ao líder os 30 s do timeout da
      * rodada; para de tentar se o líder for dado como morto (aí quem assume refaz a rodada).
