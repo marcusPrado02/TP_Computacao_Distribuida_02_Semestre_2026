@@ -13,6 +13,7 @@ import re
 import shlex
 import subprocess
 import sys
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -106,6 +107,12 @@ def pid_alive(node):
 
 
 _coord_cache = {}
+FLOW_WINDOW_MS = 12_000  # a página reproduz as mensagens com ~1,5 s de atraso; manda só as recentes
+
+
+def ms(hora):
+    h, m, rest = hora.split(":")
+    return (int(h) * 3600 + int(m) * 60) * 1000 + round(float(rest) * 1000)
 
 
 def state():
@@ -123,6 +130,7 @@ def state():
     best_by_round, route, route_time = {}, None, ""
     last_start = ("", None, 0, 0, [])  # (hora, líder, rodada, total, participantes)
     finished_at = ""
+    flow = []  # mensagens recentes para a animação: (ms, tipo, nó, extra)
     for i in range(1, n_nodes + 1):
         nd = {"id": i, "vivo": pid_alive(i), "lider_visto": None, "rodada": 0, "melhor_local": None,
               "na_sc": False, "ultima_sc": "", "entradas_sc": 0, "versao": None, "lamport": 0, "conflitos": 0}
@@ -140,11 +148,16 @@ def state():
             if not m:
                 continue
             hora, lam, msg = m.group(1), int(m.group(3)), m.group(4)
+            t = ms(hora)
             nd["lamport"] = lam
             if msg.startswith("Rodada "):
                 r = re.match(r"Rodada (\d+): (.*)", msg)
                 if r:
                     rest = r.group(2)
+                    kind = "entrou" if rest.startswith("ENTROU") else "saiu" if rest.startswith("SAIU") \
+                        else "pede" if rest.startswith("melhor local") else None
+                    if kind:
+                        flow.append({"t": t, "tipo": kind, "no": i, "rodada": int(r.group(1))})
                     if rest.startswith("ENTROU"):
                         nd["na_sc"] = True
                         nd["ultima_sc"] = hora
@@ -166,6 +179,11 @@ def state():
             if "CONFLITO" in msg:
                 nd["conflitos"] += 1
             s = re.match(r"LÍDER: iniciando rodada (\d+)/(\d+) com nós \[([\d, ]*)\]", msg)
+            if s:
+                flow.append({"t": t, "tipo": "start", "no": i, "rodada": int(s.group(1)),
+                             "alvos": [int(x) for x in s.group(3).split(",") if x.strip()]})
+            if "Novo líder" in msg or "Eleição iniciada" in msg or "CAIU" in msg:
+                flow.append({"t": t, "tipo": "lider" if "Novo" in msg else "queda" if "CAIU" in msg else "eleicao", "no": i})
             if s and hora >= last_start[0]:
                 parts = [int(x) for x in s.group(3).split(",") if x.strip()]
                 last_start = (hora, i, int(s.group(1)), int(s.group(2)), parts)
@@ -183,6 +201,9 @@ def state():
                     events.append({"hora": hora, "no": i, "tipo": kind, "texto": msg[:140]})
                     break
 
+    now = datetime.now()
+    agora = ((now.hour * 60 + now.minute) * 60 + now.second) * 1000 + now.microsecond // 1000
+    flow = sorted((f for f in flow if agora - f["t"] <= FLOW_WINDOW_MS), key=lambda f: f["t"])
     leader = last_start[1] if last_start[1] and nodes[last_start[1]]["vivo"] else None
     events.sort(key=lambda e: e["hora"])
     rounds = sorted(best_by_round.items())
@@ -199,6 +220,8 @@ def state():
         "melhor_por_rodada": rounds,
         "nos": list(nodes.values()),
         "eventos": events[-40:][::-1],
+        "agora": agora,
+        "fluxo": flow,
     }
 
 
@@ -210,11 +233,12 @@ def action(body):
         node = int(body.get("no", 0))
         cmd = [str(TP), kind, str(node)]
     elif kind == "up":
-        # Rodadas mais longas que o padrão (-i) para dar tempo de ver líder e seção crítica mudando.
+        # Rodadas de ~1,3 s (-i alto): a animação da rede mostra uma seção crítica de cada vez e
+        # precisa de ~1 s por rodada para acompanhar sem pular. O ./tp bench mede com rodadas curtas.
         if body.get("instancia") == "aleatoria":
-            inst = ["-c", "150", "-i", "40"]
+            inst = ["-c", "150", "-i", "300"]
         else:
-            inst = ["-f", str(ROOT / "data" / "berlin52.tsp"), "-i", "300"]
+            inst = ["-f", str(ROOT / "data" / "berlin52.tsp"), "-i", "2000"]
         cmd = [str(TP), "up", "-n", "4", "-r", "400", "-a", "40", *inst, "-d", "2000"]
     elif kind == "down":
         cmd = [str(TP), "down"]

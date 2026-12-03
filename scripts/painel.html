@@ -41,7 +41,7 @@ button.danger{border-color:#7a3036}button.danger:hover{border-color:var(--red)}
 .node .acts{display:flex;gap:6px;margin-top:10px}
 .node .acts button{flex:1;padding:5px 8px}
 #chart{width:100%;height:120px;display:block}
-.ev{list-style:none;padding:0;max-height:260px;overflow:auto;font-size:13px}
+.ev{list-style:none;padding:0;max-height:200px;overflow:auto;font-size:13px}
 .ev li{display:grid;grid-template-columns:96px 30px 1fr;gap:8px;padding:5px 0;border-bottom:1px solid #22325a}
 .ev time,.ev .n{font-family:var(--mono);color:var(--soft)}
 .ev .n{font-weight:700}
@@ -53,6 +53,12 @@ button.danger{border-color:#7a3036}button.danger:hover{border-color:var(--red)}
 #msg{font:12px var(--mono);color:var(--soft);white-space:pre-wrap;max-width:520px}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--soft);margin-top:8px;flex-wrap:wrap}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#net{width:100%;height:auto;display:block}
+.nodes{grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.node{padding:9px 10px}.node .id{font-size:17px}.node .top{margin-bottom:4px}
+.kv{font-size:12px}.kv b{font-size:12px}
+.node .acts{margin-top:8px}
+.speed{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--soft)}
 @media (max-width:1000px){.grid{grid-template-columns:1fr}}
 </style>
 </head>
@@ -86,13 +92,15 @@ button.danger{border-color:#7a3036}button.danger:hover{border-color:var(--red)}
   </div>
   <div class="col">
     <section class="card">
-      <h2>Nós <b id="parts"></b></h2>
-      <div class="nodes" id="nodes"></div>
+      <h2>Rede ao vivo <b id="parts"></b></h2>
+      <svg id="net" viewBox="0 0 640 300" role="img" aria-label="Nós e mensagens trocadas entre eles"></svg>
       <div class="legend">
-        <span><i style="background:var(--amber)"></i>líder (coordena as rodadas)</span>
-        <span><i style="background:var(--violet)"></i>na seção crítica / último a escrever a matriz</span>
-        <span><i style="background:var(--red)"></i>fora do ar</span>
+        <span><i style="background:var(--blue)"></i>StartRound (líder inicia a rodada)</span>
+        <span><i style="background:#f0c060"></i>REQUEST (pede a seção crítica)</span>
+        <span><i style="background:var(--violet)"></i>UPDATE da matriz (quem está na seção crítica)</span>
+        <span><i style="background:var(--green)"></i>RoundDone (volta ao líder)</span>
       </div>
+      <div class="nodes" id="nodes"></div>
     </section>
     <section class="card">
       <h2>Eventos <b>mais recentes primeiro</b></h2>
@@ -160,29 +168,22 @@ function drawChart(s){
 }
 
 function drawNodes(s){
-  const lastSc = s.nos.reduce((a, n) => n.vivo && n.ultima_sc > a ? n.ultima_sc : a, '');
+  // Seção crítica e mensagens ficam na rede ao vivo; aqui só os números de cada nó.
   $('nodes').innerHTML = s.nos.map(n => {
     const lead = s.lider === n.id && n.vivo;
-    // Os 4 logs são lidos um após o outro: um ENTROU sem SAIU pode ser só retrato velho. Com exclusão
-    // mútua, só o último nó a entrar pode estar dentro agora.
-    const isLast = lastSc && n.ultima_sc === lastSc;
-    n.na_sc = n.na_sc && isLast;
-    const cls = ['node', n.vivo ? '' : 'dead', lead ? 'leader' : '', n.vivo && n.na_sc ? 'cs' : '', isLast ? 'last' : ''].join(' ');
-    const tag = !n.vivo ? '<span class="tag" style="background:#7a3036;color:#fff">FORA</span>'
-      : n.na_sc ? '<span class="tag c">SEÇÃO CRÍTICA</span>' : lead ? '<span class="tag l">LÍDER</span>' : '';
-    return `<div class="${cls}">
-      <div class="top"><span class="dot"></span><span class="id">N${n.id}</span>${lead && n.na_sc ? '<span class="tag l">LÍDER</span>' : ''}${tag}</div>
+    const tag = !n.vivo ? '<span class="tag" style="background:#7a3036;color:#fff">FORA</span>' : lead ? '<span class="tag l">LÍDER</span>' : '';
+    return `<div class="${['node', n.vivo ? '' : 'dead', lead ? 'leader' : ''].join(' ')}">
+      <div class="top"><span class="dot"></span><span class="id">N${n.id}</span>${tag}</div>
       <div class="kv">
         <span>rodada</span><b>${n.rodada || '—'}</b>
-        <span>melhor local</span><b>${n.melhor_local ?? '—'}</b>
-        <span>relógio Lamport</span><b>${n.lamport}</b>
-        <span>entradas na SC</span><b>${n.entradas_sc}</b>
-        ${isLast ? '<span style="color:var(--violet)">último a escrever</span><b style="color:var(--violet)">' + esc(n.ultima_sc.slice(0,8)) + '</b>' : ''}
+        <span>melhor</span><b>${n.melhor_local ?? '—'}</b>
+        <span>Lamport</span><b>${n.lamport}</b>
+        <span>na SC</span><b>${n.entradas_sc}×</b>
         ${n.conflitos ? `<span>conflitos</span><b style="color:var(--violet)">${n.conflitos}</b>` : ''}
       </div>
       <div class="acts">
-        <button class="danger" ${n.vivo ? '' : 'disabled'} onclick="act({acao:'kill',no:${n.id}})">Derrubar</button>
-        <button ${n.vivo ? 'disabled' : ''} onclick="act({acao:'start',no:${n.id}})">Religar</button>
+        ${n.vivo ? `<button class="danger" onclick="act({acao:'kill',no:${n.id}})">Derrubar</button>`
+                 : `<button onclick="act({acao:'start',no:${n.id}})">Religar</button>`}
       </div>
     </div>`;
   }).join('');
@@ -209,9 +210,83 @@ async function tick(){
   $('cost').textContent = s.rota ? s.rota.custo : '—';
   $('inst').textContent = 'instância ' + s.instancia + ' · ' + s.cidades.length + ' cidades';
   $('parts').textContent = s.participantes.length ? 'rodada atual com ' + s.participantes.map(p => 'N' + p).join(', ') : '';
-  drawMap(s); drawChart(s); drawNodes(s);
+  feed(s); drawMap(s); drawChart(s); drawNodes(s);
   $('ev').innerHTML = s.eventos.map(e => `<li data-t="${e.tipo}"><time>${esc(e.hora)}</time><span class="n">N${e.no}</span><span class="x">${esc(e.texto)}</span></li>`).join('');
 }
+// ---------------------------------------------------------------- rede ao vivo
+// O servidor manda as mensagens dos últimos segundos (lidas dos logs, com hora em ms). A página
+// as reproduz LAG ms atrás do relógio real, espaçando as da seção crítica para dar para ver uma de
+// cada vez: no cluster cada nó fica ~10 ms lá dentro.
+const LAG = 1500, SC_MIN = 220;
+const COLORS = {start:'#6f9ee8', pede:'#f0c060', update:'#b48ef0', done:'#3fbf8f'};
+let net = {nodes: [], leader: null, alive: {}}, seen = new Set(), queue = [], pulses = [];
+let offset = null, scCursor = 0, inSc = {}, flash = {};
+const pos = (id, n) => { const a = -Math.PI/2 + (id-1) * 2*Math.PI / n; return [320 + 230*Math.cos(a), 145 + 95*Math.sin(a)]; };
+const nowS = () => performance.now() + offset;  // "hora do servidor" em ms desde meia-noite
+
+function feed(s){
+  if (offset === null || Math.abs(performance.now() + offset - s.agora) > 400) offset = s.agora - performance.now();
+  net.nodes = s.nos.map(n => n.id); net.alive = Object.fromEntries(s.nos.map(n => [n.id, n.vivo]));
+  for (const f of s.fluxo || []) {
+    const k = f.t + f.tipo + f.no + (f.rodada || '');
+    if (seen.has(k)) continue;
+    seen.add(k);
+    let at = f.t + LAG;
+    if (f.tipo === 'entrou') { at = Math.max(at, scCursor); scCursor = at + SC_MIN; }
+    if (f.tipo === 'saiu') { at = Math.max(at, scCursor - 20); scCursor = Math.max(scCursor, at + 40); }
+    queue.push({...f, at});
+  }
+  if (seen.size > 4000) seen = new Set([...seen].slice(-2000));
+  queue.sort((a, b) => a.at - b.at);
+  // Atrasou demais (aba em segundo plano, rajada de eventos): pula para o presente.
+  if (queue.length && nowS() - queue[0].at > 3000) { queue = queue.filter(e => nowS() - e.at < 1000); scCursor = 0; }
+}
+
+function send(from, to, color, now){ if (from !== to && net.alive[to] !== false) pulses.push({from, to, color, t0: now, dur: 420}); }
+
+function play(now){
+  while (queue.length && queue[0].at <= now) {
+    const e = queue.shift(), others = net.nodes.filter(x => x !== e.no);
+    if (e.tipo === 'start') { net.leader = e.no; e.alvos.forEach(a => send(e.no, a, COLORS.start, now)); }
+    else if (e.tipo === 'pede') others.forEach(a => send(e.no, a, COLORS.pede, now));
+    else if (e.tipo === 'entrou') { inSc = {[e.no]: now}; others.forEach(a => send(e.no, a, COLORS.update, now)); }
+    else if (e.tipo === 'saiu') { delete inSc[e.no]; if (net.leader) send(e.no, net.leader, COLORS.done, now); }
+    else if (e.tipo === 'lider') { net.leader = null; flash[e.no] = {c: '#e8873a', t: now}; }
+    else if (e.tipo === 'eleicao') flash[e.no] = {c: '#f0c060', t: now};
+    else if (e.tipo === 'queda') { flash[e.no] = {c: '#e5535b', t: now}; delete inSc[e.no]; }
+  }
+}
+
+function drawNet(){
+  if (offset !== null) {
+    const now = nowS() - 0;  // a fila já está deslocada em LAG
+    play(now);
+    const n = net.nodes.length || 4, svg = $('net');
+    let h = '';
+    for (const a of net.nodes) for (const b of net.nodes) if (a < b) {
+      const [x1, y1] = pos(a, n), [x2, y2] = pos(b, n);
+      h += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#2a3a5e" stroke-width="1.5"/>`;
+    }
+    pulses = pulses.filter(p => now - p.t0 < p.dur);
+    for (const p of pulses) {
+      const k = (now - p.t0) / p.dur, [x1, y1] = pos(p.from, n), [x2, y2] = pos(p.to, n);
+      h += `<circle cx="${x1 + (x2-x1)*k}" cy="${y1 + (y2-y1)*k}" r="7" fill="${p.color}"/>`;
+    }
+    for (const id of net.nodes) {
+      const [x, y] = pos(id, n), alive = net.alive[id] !== false, lead = net.leader === id && alive;
+      const sc = inSc[id] !== undefined && alive, f = flash[id] && now - flash[id].t < 1200 ? flash[id] : null;
+      if (f) h += `<circle cx="${x}" cy="${y}" r="${44 + (now - f.t) / 40}" fill="none" stroke="${f.c}" stroke-width="3" opacity="${1 - (now - f.t)/1200}"/>`;
+      h += `<circle cx="${x}" cy="${y}" r="38" fill="${sc ? '#3a2a66' : '#121d3e'}" stroke="${!alive ? '#e5535b' : sc ? '#b48ef0' : lead ? '#e8873a' : '#4a5d88'}" stroke-width="${sc || lead ? 5 : 2.5}" ${alive ? '' : 'stroke-dasharray="6 5" opacity=".6"'}/>`;
+      h += `<text x="${x}" y="${y + 8}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="24" fill="${alive ? '#eef1f6' : '#9fb0cc'}">N${id}</text>`;
+      const label = !alive ? 'FORA' : sc ? 'SEÇÃO CRÍTICA' : lead ? 'LÍDER' : '';
+      if (label) h += `<text x="${x}" y="${y + 56}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="13" fill="${!alive ? '#e5535b' : sc ? '#b48ef0' : '#e8873a'}">${label}</text>`;
+    }
+    svg.innerHTML = h;
+  }
+  requestAnimationFrame(drawNet);
+}
+requestAnimationFrame(drawNet);
+
 tick();
 setInterval(() => { if (!busy) tick(); }, 700);
 </script>
