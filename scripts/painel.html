@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACO distribuído · painel</title>
+<style>
+:root{--bg:#0f1830;--panel:#16234a;--line:#2a3a5e;--ink:#eef1f6;--soft:#9fb0cc;--amber:#e8873a;--blue:#6f9ee8;--green:#3fbf8f;--red:#e5535b;--violet:#b48ef0;--mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 'IBM Plex Sans',system-ui,sans-serif;min-height:100vh;padding:20px 24px}
+header{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:20px;font-weight:700;letter-spacing:.2px}
+h1 span{color:var(--amber)}
+.pill{font:600 13px var(--mono);padding:5px 10px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--soft)}
+.pill.on{color:var(--green);border-color:#2f6f5a}.pill.off{color:var(--red);border-color:#7a3036}.pill.warn{color:var(--amber);border-color:#7a5030}
+.grow{flex:1}
+button{font:600 13px 'IBM Plex Sans',system-ui,sans-serif;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:#1d2d5c;color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}button:disabled{opacity:.45;cursor:default}
+button.danger{border-color:#7a3036}button.danger:hover{border-color:var(--red)}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{font-size:13px;font-weight:600;color:var(--soft);text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px;display:flex;justify-content:space-between;gap:8px}
+.card h2 b{color:var(--ink);text-transform:none;letter-spacing:0;font:600 13px var(--mono)}
+#map{width:100%;height:auto;display:block}
+.prog{height:6px;background:var(--line);border-radius:99px;overflow:hidden;width:220px}
+.prog i{display:block;height:100%;background:var(--amber);width:0;transition:width .4s}
+.nodes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.node{border:1px solid var(--line);border-radius:12px;padding:12px;background:#121d3e;position:relative;transition:border-color .2s,box-shadow .2s}
+.node.dead{opacity:.55;border-style:dashed}
+.node.leader{border-color:var(--amber)}
+.node.cs{box-shadow:0 0 0 3px var(--violet) inset}
+.node.last .id{color:var(--violet)}
+.node .top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.node .id{font:700 22px var(--mono)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--green)}
+.dead .dot{background:var(--red)}
+.tag{font:600 11px var(--mono);padding:2px 7px;border-radius:99px;margin-left:auto}
+.tag.l{background:var(--amber);color:#2a1606}.tag.c{background:var(--violet);color:#1d0f33}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13px;color:var(--soft)}
+.kv b{font:600 13px var(--mono);color:var(--ink);text-align:right}
+.node .acts{display:flex;gap:6px;margin-top:10px}
+.node .acts button{flex:1;padding:5px 8px}
+#chart{width:100%;height:120px;display:block}
+.ev{list-style:none;padding:0;max-height:200px;overflow:auto;font-size:13px}
+.ev li{display:grid;grid-template-columns:96px 30px 1fr;gap:8px;padding:5px 0;border-bottom:1px solid #22325a}
+.ev time,.ev .n{font-family:var(--mono);color:var(--soft)}
+.ev .n{font-weight:700}
+.ev li[data-t=queda] .x{color:var(--red)}.ev li[data-t=lider] .x{color:var(--amber)}.ev li[data-t=eleicao] .x{color:#f0c060}
+.ev li[data-t=replica] .x{color:var(--blue)}.ev li[data-t=conflito] .x{color:var(--violet)}.ev li[data-t=fim] .x{color:var(--green)}
+.ev li[data-t=rede] .x,.ev li[data-t=inicio] .x{color:var(--soft)}
+.col{display:flex;flex-direction:column;gap:16px}
+.empty{color:var(--soft);padding:40px 0;text-align:center}
+#msg{font:12px var(--mono);color:var(--soft);white-space:pre-wrap;max-width:520px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--soft);margin-top:8px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#net{width:100%;height:auto;display:block}
+.nodes{grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.node{padding:9px 10px}.node .id{font-size:17px}.node .top{margin-bottom:4px}
+.kv{font-size:12px}.kv b{font-size:12px}
+.node .acts{margin-top:8px}
+.speed{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--soft)}
+@media (max-width:1000px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Colônia de formigas distribuída <span>· ao vivo</span></h1>
+  <span class="pill" id="st">conectando…</span>
+  <span class="pill" id="ld">líder: —</span>
+  <div>
+    <div style="font:600 13px var(--mono);color:var(--soft);margin-bottom:4px" id="rd">rodada —</div>
+    <div class="prog"><i id="pg"></i></div>
+  </div>
+  <span class="grow"></span>
+  <span id="msg"></span>
+  <button id="up">Subir: berlin52</button>
+  <button id="up2" title="instância mais difícil: a rota melhora aos poucos">Subir: 150 cidades</button>
+  <button id="down" class="danger">Derrubar tudo</button>
+</header>
+
+<div class="grid">
+  <div class="col">
+    <section class="card">
+      <h2>Melhor rota global <b id="cost">—</b></h2>
+      <svg id="map" viewBox="0 0 1000 560" role="img" aria-label="Mapa das cidades com a melhor rota encontrada"></svg>
+      <div class="legend"><span id="inst"></span></div>
+    </section>
+    <section class="card">
+      <h2>Melhor custo por rodada <b id="gap"></b></h2>
+      <svg id="chart" viewBox="0 0 800 150" preserveAspectRatio="none" role="img" aria-label="Evolução do melhor custo por rodada"></svg>
+    </section>
+  </div>
+  <div class="col">
+    <section class="card">
+      <h2>Rede ao vivo <b id="parts"></b></h2>
+      <svg id="net" viewBox="0 0 640 300" role="img" aria-label="Nós e mensagens trocadas entre eles"></svg>
+      <div class="legend">
+        <span><i style="background:var(--blue)"></i>StartRound (líder inicia a rodada)</span>
+        <span><i style="background:#f0c060"></i>REQUEST (pede a seção crítica)</span>
+        <span><i style="background:var(--violet)"></i>UPDATE da matriz (quem está na seção crítica)</span>
+        <span><i style="background:var(--green)"></i>RoundDone (volta ao líder)</span>
+      </div>
+      <div class="nodes" id="nodes"></div>
+    </section>
+    <section class="card">
+      <h2>Eventos <b>mais recentes primeiro</b></h2>
+      <ul class="ev" id="ev"></ul>
+    </section>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const OPT = {berlin52: 7542};
+let busy = false;
+
+async function act(body){
+  if (busy) return;
+  busy = true; document.querySelectorAll('button').forEach(b => b.disabled = true);
+  $('msg').textContent = 'executando ./tp ' + body.acao + (body.no ? ' ' + body.no : '') + '…';
+  try {
+    const r = await fetch('/api/acao', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    const j = await r.json();
+    $('msg').textContent = (j.ok ? '✔ ' : '✘ ') + (j.saida || '').split('\n').slice(-2).join('\n');
+  } catch (e) { $('msg').textContent = '✘ ' + e; }
+  busy = false; document.querySelectorAll('button').forEach(b => b.disabled = false);
+  tick();
+}
+$('up').onclick = () => act({acao:'up', instancia:'berlin52'});
+$('up2').onclick = () => act({acao:'up', instancia:'aleatoria'});
+$('down').onclick = () => act({acao:'down'});
+
+function drawMap(s){
+  const svg = $('map'), pts = s.cidades || [];
+  if (!pts.length) { svg.innerHTML = ''; return; }
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const pad = 24, W = 1000 - 2*pad, H = 560 - 2*pad;
+  const k = Math.min(W / (maxX - minX || 1), H / (maxY - minY || 1));
+  const ox = pad + (W - (maxX - minX) * k) / 2, oy = pad + (H - (maxY - minY) * k) / 2;
+  // y invertido: no TSPLIB y cresce para cima
+  const P = p => [ox + (p[0] - minX) * k, oy + (maxY - p[1]) * k];
+  let html = '';
+  if (s.rota && s.rota.cidades.length === pts.length) {
+    const d = s.rota.cidades.map((c, i) => (i ? 'L' : 'M') + P(pts[c]).map(v => v.toFixed(1)).join(' ')).join(' ') + 'Z';
+    html += `<path d="${d}" fill="none" stroke="#e8873a" stroke-width="3.5" stroke-linejoin="round" opacity=".95"/>`;
+  }
+  html += pts.map(p => { const [x, y] = P(p); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" fill="#eef1f6"/>`; }).join('');
+  svg.innerHTML = html;
+}
+
+function drawChart(s){
+  const svg = $('chart'), data = s.melhor_por_rodada || [];
+  if (data.length < 2) { svg.innerHTML = '<text x="400" y="80" fill="#9fb0cc" font-size="14" text-anchor="middle">aguardando rodadas…</text>'; return; }
+  const total = Math.max(s.total_rodadas || 0, data[data.length-1][0]);
+  const vals = data.map(d => d[1]);
+  const opt = OPT[s.instancia];
+  const lo = Math.min(...vals, opt || Infinity), hi = Math.max(...vals);
+  const X = r => 10 + (r - 1) / Math.max(1, total - 1) * 780;
+  const Y = v => 140 - (hi === lo ? 0.5 : (v - lo) / (hi - lo)) * 125;
+  let html = '';
+  if (opt) html += `<line x1="0" x2="800" y1="${Y(opt)}" y2="${Y(opt)}" stroke="#3fbf8f" stroke-dasharray="6 6" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+  html += `<polyline fill="none" stroke="#e8873a" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${data.map(d => X(d[0]).toFixed(1) + ',' + Y(d[1]).toFixed(1)).join(' ')}"/>`;
+  svg.innerHTML = html;
+  const best = vals[vals.length-1];
+  $('gap').textContent = opt ? (best === opt ? 'chegou ao ótimo (' + opt + ')' : '+' + ((best/opt - 1) * 100).toFixed(1) + '% do ótimo ' + opt) : '';
+}
+
+function drawNodes(s){
+  // Seção crítica e mensagens ficam na rede ao vivo; aqui só os números de cada nó.
+  $('nodes').innerHTML = s.nos.map(n => {
+    const lead = s.lider === n.id && n.vivo;
+    const tag = !n.vivo ? '<span class="tag" style="background:#7a3036;color:#fff">FORA</span>' : lead ? '<span class="tag l">LÍDER</span>' : '';
+    return `<div class="${['node', n.vivo ? '' : 'dead', lead ? 'leader' : ''].join(' ')}">
+      <div class="top"><span class="dot"></span><span class="id">N${n.id}</span>${tag}</div>
+      <div class="kv">
+        <span>rodada</span><b>${n.rodada || '—'}</b>
+        <span>melhor</span><b>${n.melhor_local ?? '—'}</b>
+        <span>Lamport</span><b>${n.lamport}</b>
+        <span>na SC</span><b>${n.entradas_sc}×</b>
+        ${n.conflitos ? `<span>conflitos</span><b style="color:var(--violet)">${n.conflitos}</b>` : ''}
+      </div>
+      <div class="acts">
+        ${n.vivo ? `<button class="danger" onclick="act({acao:'kill',no:${n.id}})">Derrubar</button>`
+                 : `<button onclick="act({acao:'start',no:${n.id}})">Religar</button>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function tick(){
+  let s;
+  try { s = await (await fetch('/api/estado', {cache:'no-store'})).json(); }
+  catch (e) { $('st').className = 'pill off'; $('st').textContent = 'painel desconectado'; return; }
+  if (!s.ativo) {
+    $('st').className = 'pill'; $('st').textContent = 'nenhum cluster (./tp up ou o botão ao lado)';
+    $('nodes').innerHTML = '<p class="empty">Sem cluster rodando.</p>'; $('map').innerHTML = ''; $('ev').innerHTML = '';
+    return;
+  }
+  const vivos = s.nos.filter(n => n.vivo).length;
+  const st = $('st');
+  if (s.terminou) { st.className = 'pill on'; st.textContent = 'execução concluída'; }
+  else if (!vivos) { st.className = 'pill off'; st.textContent = 'todos os nós fora do ar'; }
+  else if (!s.lider) { st.className = 'pill warn'; st.textContent = 'sem líder: eleição em andamento'; }
+  else { st.className = 'pill on'; st.textContent = vivos + ' de ' + s.nos.length + ' nós no ar'; }
+  $('ld').textContent = 'líder: ' + (s.lider ? 'N' + s.lider : '—');
+  $('rd').textContent = 'rodada ' + (s.rodada || '—') + ' / ' + (s.total_rodadas || '—');
+  $('pg').style.width = (s.total_rodadas ? Math.min(100, 100 * s.rodada / s.total_rodadas) : 0) + '%';
+  $('cost').textContent = s.rota ? s.rota.custo : '—';
+  $('inst').textContent = 'instância ' + s.instancia + ' · ' + s.cidades.length + ' cidades';
+  $('parts').textContent = s.participantes.length ? 'rodada atual com ' + s.participantes.map(p => 'N' + p).join(', ') : '';
+  feed(s); drawMap(s); drawChart(s); drawNodes(s);
+  $('ev').innerHTML = s.eventos.map(e => `<li data-t="${e.tipo}"><time>${esc(e.hora)}</time><span class="n">N${e.no}</span><span class="x">${esc(e.texto)}</span></li>`).join('');
+}
+// ---------------------------------------------------------------- rede ao vivo
+// O servidor manda as mensagens dos últimos segundos (lidas dos logs, com hora em ms). A página
+// as reproduz LAG ms atrás do relógio real, espaçando as da seção crítica para dar para ver uma de
+// cada vez: no cluster cada nó fica ~10 ms lá dentro.
+const LAG = 1500, SC_MIN = 220;
+const COLORS = {start:'#6f9ee8', pede:'#f0c060', update:'#b48ef0', done:'#3fbf8f'};
+let net = {nodes: [], leader: null, alive: {}}, seen = new Set(), queue = [], pulses = [];
+let offset = null, scCursor = 0, inSc = {}, flash = {};
+const pos = (id, n) => { const a = -Math.PI/2 + (id-1) * 2*Math.PI / n; return [320 + 230*Math.cos(a), 145 + 95*Math.sin(a)]; };
+const nowS = () => performance.now() + offset;  // "hora do servidor" em ms desde meia-noite
+
+function feed(s){
+  if (offset === null || Math.abs(performance.now() + offset - s.agora) > 400) offset = s.agora - performance.now();
+  net.nodes = s.nos.map(n => n.id); net.alive = Object.fromEntries(s.nos.map(n => [n.id, n.vivo]));
+  for (const f of s.fluxo || []) {
+    const k = f.t + f.tipo + f.no + (f.rodada || '');
+    if (seen.has(k)) continue;
+    seen.add(k);
+    let at = f.t + LAG;
+    if (f.tipo === 'entrou') { at = Math.max(at, scCursor); scCursor = at + SC_MIN; }
+    if (f.tipo === 'saiu') { at = Math.max(at, scCursor - 20); scCursor = Math.max(scCursor, at + 40); }
+    queue.push({...f, at});
+  }
+  if (seen.size > 4000) seen = new Set([...seen].slice(-2000));
+  queue.sort((a, b) => a.at - b.at);
+  // Atrasou demais (aba em segundo plano, rajada de eventos): pula para o presente.
+  if (queue.length && nowS() - queue[0].at > 3000) { queue = queue.filter(e => nowS() - e.at < 1000); scCursor = 0; }
+}
+
+function send(from, to, color, now){ if (from !== to && net.alive[to] !== false) pulses.push({from, to, color, t0: now, dur: 420}); }
+
+function play(now){
+  while (queue.length && queue[0].at <= now) {
+    const e = queue.shift(), others = net.nodes.filter(x => x !== e.no);
+    if (e.tipo === 'start') { net.leader = e.no; e.alvos.forEach(a => send(e.no, a, COLORS.start, now)); }
+    else if (e.tipo === 'pede') others.forEach(a => send(e.no, a, COLORS.pede, now));
+    else if (e.tipo === 'entrou') { inSc = {[e.no]: now}; others.forEach(a => send(e.no, a, COLORS.update, now)); }
+    else if (e.tipo === 'saiu') { delete inSc[e.no]; if (net.leader) send(e.no, net.leader, COLORS.done, now); }
+    else if (e.tipo === 'lider') { net.leader = null; flash[e.no] = {c: '#e8873a', t: now}; }
+    else if (e.tipo === 'eleicao') flash[e.no] = {c: '#f0c060', t: now};
+    else if (e.tipo === 'queda') { flash[e.no] = {c: '#e5535b', t: now}; delete inSc[e.no]; }
+  }
+}
+
+function drawNet(){
+  if (offset !== null) {
+    const now = nowS() - 0;  // a fila já está deslocada em LAG
+    play(now);
+    const n = net.nodes.length || 4, svg = $('net');
+    let h = '';
+    for (const a of net.nodes) for (const b of net.nodes) if (a < b) {
+      const [x1, y1] = pos(a, n), [x2, y2] = pos(b, n);
+      h += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#2a3a5e" stroke-width="1.5"/>`;
+    }
+    pulses = pulses.filter(p => now - p.t0 < p.dur);
+    for (const p of pulses) {
+      const k = (now - p.t0) / p.dur, [x1, y1] = pos(p.from, n), [x2, y2] = pos(p.to, n);
+      h += `<circle cx="${x1 + (x2-x1)*k}" cy="${y1 + (y2-y1)*k}" r="7" fill="${p.color}"/>`;
+    }
+    for (const id of net.nodes) {
+      const [x, y] = pos(id, n), alive = net.alive[id] !== false, lead = net.leader === id && alive;
+      const sc = inSc[id] !== undefined && alive, f = flash[id] && now - flash[id].t < 1200 ? flash[id] : null;
+      if (f) h += `<circle cx="${x}" cy="${y}" r="${44 + (now - f.t) / 40}" fill="none" stroke="${f.c}" stroke-width="3" opacity="${1 - (now - f.t)/1200}"/>`;
+      h += `<circle cx="${x}" cy="${y}" r="38" fill="${sc ? '#3a2a66' : '#121d3e'}" stroke="${!alive ? '#e5535b' : sc ? '#b48ef0' : lead ? '#e8873a' : '#4a5d88'}" stroke-width="${sc || lead ? 5 : 2.5}" ${alive ? '' : 'stroke-dasharray="6 5" opacity=".6"'}/>`;
+      h += `<text x="${x}" y="${y + 8}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="24" fill="${alive ? '#eef1f6' : '#9fb0cc'}">N${id}</text>`;
+      const label = !alive ? 'FORA' : sc ? 'SEÇÃO CRÍTICA' : lead ? 'LÍDER' : '';
+      if (label) h += `<text x="${x}" y="${y + 56}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="13" fill="${!alive ? '#e5535b' : sc ? '#b48ef0' : '#e8873a'}">${label}</text>`;
+    }
+    svg.innerHTML = h;
+  }
+  requestAnimationFrame(drawNet);
+}
+requestAnimationFrame(drawNet);
+
+tick();
+setInterval(() => { if (!busy) tick(); }, 700);
+</script>
+</body>
+</html>
