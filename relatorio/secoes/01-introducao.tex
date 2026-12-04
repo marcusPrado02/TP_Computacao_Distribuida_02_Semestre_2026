@@ -15,6 +15,7 @@ líder ou trabalhador vem da eleição, não da configuração. Cada nó roda um
 na seção crítica para atualizar e propagar a matriz e informa sua melhor rota ao coordenador; a
 matriz é replicada em memória e o sistema roda em contêineres ou em máquinas da mesma rede local.
 
-O enunciado exige dois requisitos; implementamos quatro: gRPC, relógio de Lamport, eleição por
-Bully e exclusão mútua por Ricart-Agrawala. As Seções~2 a 6 trazem arquitetura, requisitos,
-resultados, problemas e papéis.
+Na primeira entrega implementamos gRPC, relógio de Lamport, eleição por Bully e exclusão mútua por
+Ricart-Agrawala. Na segunda, acrescentamos o tratamento de falhas, o controle de réplicas e a análise
+de desempenho contra a execução em uma única máquina. As Seções~2 a 8 trazem arquitetura,
+requisitos, falhas e réplicas, resultados, desafios, papéis e conclusão.

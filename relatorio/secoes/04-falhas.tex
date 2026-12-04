@@ -1,0 +1,47 @@
+\section{Tratamento de Falhas e Controle de R\'eplicas}
+
+O modelo de falhas é \textit{crash-recovery}: um nó pode parar a qualquer momento e voltar com o
+mesmo identificador e endereço. Também tratamos falhas de comunicação, como RPC que estoura o prazo,
+mensagem perdida e canal gRPC em \textit{reconnect backoff}; falhas bizantinas ficaram fora do escopo.
+
+\subsection{Detec\c{c}\~ao por suspeita}
+
+Na Entrega 1, qualquer falha de RPC durante o pedido de seção crítica contava como permissão. Agora
+um \texttt{REQUEST} sem resposta só vale como permissão quando o detector já suspeita do
+\textit{peer}, isto é, quando as tentativas de contato falham há mais de
+$\max(1{,}5\,\mathrm{s},\ 3 \times \texttt{RPC\_TIMEOUT})$ sem nenhum contato bem-sucedido no meio.
+Até lá o pedido é reenviado a cada 500 ms. Qualquer mensagem recebida de um \textit{peer} prova que
+ele está vivo, tira-o da quarentena e reconecta o canal na hora.
+
+\subsection{R\'eplicas versionadas}
+
+Cada réplica da matriz carrega um carimbo (versão, escritor). Quem escreve na seção crítica avança a
+versão e a envia junto com a matriz, e cada réplica só aplica um \texttt{UpdatePheromone} cujo
+carimbo seja maior que o seu, de modo que uma mensagem atrasada não sobrescreve uma matriz mais nova.
+Se duas escritas chegam com a mesma versão e escritores diferentes, a exclusão mútua foi violada: o
+nó registra \texttt{CONFLITO} e todas as réplicas convergem para o maior carimbo
+(\textit{last-writer-wins}). Escolhemos isso em vez de mesclar porque evaporar e depositar não
+comuta; perder um depósito raro é aceitável para uma metaheurística, divergir não é. O líder também
+envia sua versão no \texttt{StartRound}, e quem estiver atrasado se atualiza antes de rodar as formigas.
+
+\subsection{Recupera\c{c}\~ao de n\'os e do l\'ider}
+
+Um nó que volta lê o \textit{checkpoint} local e chama o novo RPC \texttt{FetchState} em todos os
+\textit{peers}, ficando com a matriz, a melhor rota e a rodada mais recentes \textbf{antes} de entrar
+na eleição; se tiver o maior identificador e assumir a liderança, já assume com estado atual. O
+\textit{checkpoint} é gravado fora da seção crítica, em arquivo temporário seguido de
+\texttt{rename}, e traz a impressão digital da instância; um arquivo truncado ou de outra instância é
+ignorado. Quando o líder cai no meio de uma rodada, o novo líder sincroniza com o \textit{cluster} e
+retoma a rodada interrompida em vez de pulá-la: quem já terminou apenas responde de novo e quem não
+terminou termina. Enquanto espera, o líder reenvia o \texttt{StartRound} aos pendentes a cada
+500 ms, o que entrega a rodada a um nó que acabou de voltar. Um \texttt{RoundDone} perdido é
+reenviado até três vezes.
+
+\subsection{Testes}
+
+A suíte tem 62 testes em 16 classes. Os de falha usam gRPC real com três nós: um seguidor cai e volta
+sincronizado; o líder cai no meio da rodada e o novo retoma e conclui com réplicas idênticas; e o
+\textit{cluster} inteiro reinicia e continua da rodada gravada no \textit{checkpoint}. A demonstração \texttt{./tp demo recuperacao} repete o roteiro
+com quatro processos: no ensaio de 26 de novembro, o nó 1 caiu, voltou e sincronizou na versão 80;
+o líder caiu, o nó 3 assumiu em cerca de 6 s e retomou a rodada 30, com 102 entradas na seção crítica
+e nenhum conflito.

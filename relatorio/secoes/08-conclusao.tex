@@ -1,0 +1,13 @@
+\section{Conclus\~ao e Trabalhos Futuros}
+
+O sistema resolve o TSP com uma colônia de formigas distribuída que combina gRPC, eleição por Bully,
+relógio de Lamport e exclusão mútua por Ricart-Agrawala e, na segunda etapa, passou a sobreviver à
+queda de seguidores, do líder e do \textit{cluster} inteiro sem perder o progresso. O versionamento
+das réplicas não substitui a exclusão mútua, mas torna suas violações visíveis e inofensivas para a
+consistência, e foi ele que revelou um erro presente desde a primeira entrega. Com quatro nós o
+\textit{cluster} ficou 2,2 vezes mais rápido que a execução em uma máquina e alcançou o ótimo de
+\textit{berlin52}.
+
+Como melhorias, um algoritmo de consenso como o Raft resolveria a confusão entre nó lento e nó
+morto e as partições de rede, enviar apenas as diferenças da matriz reduziria o custo da seção
+crítica em instâncias maiores; e medições em máquinas separadas confirmariam a análise.

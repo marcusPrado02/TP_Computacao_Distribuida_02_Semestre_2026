@@ -1,14 +1,19 @@
 \section{Desafios e Problemas Encontrados}
 
-O detector trabalha por \textit{timeout} e não distingue nó lento de nó morto. Quando um
-\texttt{REQUEST} falha ou expira, o nó trata o silêncio como permissão: é o que impede o
-\textit{cluster} de travar quando um \textit{peer} morre, mas o mesmo caminho dispara quando ele
-apenas sofre uma pausa de GC. Reproduzimos o caso com dois nós reais, e ambos entraram na seção
-crítica. Não corrigimos: separar lento de morto exige quórum ou consenso, e privilegiamos a
-disponibilidade.
+O detector trabalha por \textit{timeout} e não distingue nó lento de nó morto. Na primeira entrega,
+quando um \texttt{REQUEST} falhava, o nó tratava o silêncio como permissão, e reproduzimos dois nós
+reais entrando juntos na seção crítica. O detector por suspeita da Seção~4 reduziu o problema, mas
+não o elimina: um nó vivo que fica sem responder a janela inteira ainda pode entrar junto. Resolver
+de vez exige quórum ou consenso, e privilegiamos a disponibilidade.
 
-Já a queda de um \textit{peer} entre o \texttt{REQUEST} e o \texttt{REPLY} deixava a aquisição
-presa, pois o nó aguarda $N-1$ permissões; passamos a reenviar o pedido a cada 500 ms e a
-recontatar quem volta após a quarentena, o que também destravou a queda de seguidor, que custava
-30 s por rodada. Configurações divergentes, por fim, geravam \textit{split-brain} silencioso e
-agora são recusadas na subida, com código 2.
+O versionamento das réplicas expôs um erro que existia desde a primeira entrega. Ao ligar a detecção
+de conflito, a suíte passou a registrar \texttt{CONFLITO} já na rodada 1, com todos os nós vivos: na
+subida, o canal gRPC entra em \textit{reconnect backoff} por cerca de 1 s, toda chamada falha na hora
+com \texttt{UNAVAILABLE} mesmo com o \textit{peer} vivo, e essa falha era contada como permissão. As
+réplicas convergiam na rodada seguinte, então o erro era invisível. Com o detector por suspeita e a
+reconexão imediata ao receber qualquer mensagem, os conflitos na suíte caíram de 23 para zero.
+
+A demonstração de recuperação também falhava às vezes: um seguidor que voltava respondia ao
+\textit{heartbeat}, mas não tinha recebido o \texttt{StartRound} da rodada em andamento e nunca
+enviava \texttt{RoundDone}, e o líder esperava os 30 s do prazo. O reenvio periódico do
+\texttt{StartRound} aos pendentes resolveu.
