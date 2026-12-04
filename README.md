@@ -3,6 +3,18 @@
 Trabalho prático de Computação Distribuída (PUC Minas, 2026.2).
 Colônia de Formigas (ACO) resolvendo o Caixeiro-Viajante em vários nós Java que se comunicam via gRPC.
 
+**Grupo:** Eduardo Alves Salgado Lisboa Oliveira · Gabriel Batista de Almeida · Marcus Prado Silva ·
+Pedro Henrique Vilaça Valverde · Rodrigo Albuquerque Rocha
+
+## Entrega final
+
+| Item | Onde |
+|---|---|
+| Relatório (PDF, template SBC) | [`relatorio/main.pdf`](relatorio/main.pdf) |
+| Slides da apresentação (PDF) | [`apresentacao/slides.pdf`](apresentacao/slides.pdf) |
+| Código-fonte | este repositório (`src/`) |
+| Como executar | seções [Requisitos](#requisitos) e [Jeito rápido: `./tp`](#jeito-rápido-tp) abaixo |
+
 **Entrega 1:** gRPC · eleição de líder (Bully) · relógio lógico (Lamport) · exclusão mútua (Ricart-Agrawala).
 
 **Entrega 2:** tratamento de falhas · controle de réplicas (matriz versionada, transferência de estado,
