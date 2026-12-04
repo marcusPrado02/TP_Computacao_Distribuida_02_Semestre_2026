@@ -5,7 +5,7 @@
 % praticamente gerado de forma automatica -- reescrever com palavras proprias
 % antes de qualquer entrega avaliada.
 %
-% Limite da Entrega 1: 4 paginas. Limite da Entrega 2: 6 paginas.
+% Entrega 2: limite de 6 paginas.
 % Template: modelo de artigo da SBC (sbc-template.sty vendorizado nesta pasta).
 %
 % Compilar (nao precisa de TeX no host):
@@ -59,9 +59,9 @@ combina eleição de líder pelo algoritmo Bully, detecção de falha por \texti
 lógico de Lamport e exclusão mútua de Ricart-Agrawala. Em ensaios com quatro nós e a instância
 \textit{berlin52}, as réplicas convergiram para matrizes idênticas e o \textit{cluster} atingiu a
 rota de 7542, que é o ótimo conhecido. O \textit{failover} do líder levou cerca de 10 s no perfil
-de rede local, e a primeira rodada após a queda caiu de 15,6 s para 0,56 s depois de corrigirmos o
-\textit{broadcast}. A limitação central --- não distinguir nó lento de nó morto --- fica para a
-próxima etapa.
+de rede local. Na segunda etapa, réplicas versionadas, transferência de estado e \textit{checkpoint}
+permitiram que seguidores, o líder e o \textit{cluster} inteiro caiam e voltem sem perder o
+progresso, e com quatro nós o sistema ficou 2,2 vezes mais rápido que a execução em uma máquina.
 \end{resumo}
 
 \begin{abstract}
@@ -71,9 +71,10 @@ inside a critical section, whose coordination combines leader election with the 
 heartbeat-based failure detection, Lamport logical clocks and Ricart-Agrawala mutual exclusion. In
 trials with four nodes and the \textit{berlin52} instance, the replicas converged to identical
 matrices and the \textit{cluster} reached the 7542 tour, which is the known optimum. Leader
-failover took about 10 s on the local network profile, and the first round after the crash dropped
-from 15.6 s to 0.56 s after we fixed the \textit{broadcast}. The central limitation --- not telling a
-slow node from a dead one --- is left for the next stage.
+failover took about 10 s on the local network profile. In the second stage, versioned replicas,
+state transfer and checkpoints let followers, the leader and the whole \textit{cluster} crash and
+come back without losing progress, and with four nodes the system ran 2.2 times faster than on a
+single machine.
 \end{abstract}
 
 \noindent\textbf{Palavras-chave:} computa\c{c}\~ao distribu\'ida; col\^onia de formigas;
@@ -82,9 +83,11 @@ elei\c{c}\~ao de l\'ider; exclus\~ao m\'utua; rel\'ogio l\'ogico
 \input{secoes/01-introducao}
 \input{secoes/02-arquitetura}
 \input{secoes/03-requisitos}
+\input{secoes/04-falhas}
 \input{secoes/04-resultados}
 \input{secoes/05-desafios}
 \input{secoes/06-papeis}
+\input{secoes/08-conclusao}
 
 % Bibliografia manual (6 entradas) para compilar sem precisar do sbc.bst oficial.
 % Para usar BibTeX: baixe sbc.bst, troque este bloco por

@@ -33,5 +33,5 @@ de Lamport e envia \texttt{REQUEST} a todos~\cite{ricart81}, com prioridade dada
 identificador). O \texttt{REPLY} carrega o carimbo do pedido que autoriza, então uma permissão
 atrasada não vale para um pedido futuro, e o custo é $2(N-1)$ mensagens por entrada. Para não
 travar, o pedido é reenviado a cada 500 ms e um \textit{peer} que deixou de estar vivo não é
-aguardado --- logo, a falha conta como permissão e dois nós podem entrar juntos se um apenas
-estiver lento. Assumimos esse risco; ele é discutido na Seção~5.
+aguardado. Na primeira entrega, qualquer falha contava como permissão; a Seção~4 descreve como
+passamos a exigir suspeita, e a Seção~6 discute o risco que permanece.
